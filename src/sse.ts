@@ -109,11 +109,23 @@ export function createSSEStream(options: SSEStreamOptions = {}) {
   };
 }
 export interface ReplayResult {
-  events: readonly SSEEvent[];
+  events: readonly (SSEEvent & { event: string; id: string })[];
   gap: boolean;
 }
 export interface ReplayProvider {
   readAfter(cursor: string, signal: AbortSignal): Promise<ReplayResult>;
+}
+/** May the subscriber receive this event? Without an event: may it keep its stream? */
+type SSEAccess<E extends EventMap> = (
+  ...message:
+    | [event: undefined, payload: undefined]
+    | { [K in keyof E & string]: [event: K, payload: Input<E[K]>] }[keyof E & string]
+) => boolean | Promise<boolean>;
+/** A reconnecting browser sends the last ID that it received, so each event needs one. */
+function eventId(id: string): string {
+  if (!id || id.length > 256)
+    throw new SocketError('INVALID_PAYLOAD', 'Event IDs must contain 1 to 256 characters.');
+  return field(id);
 }
 /** Single-process fanout. Configure a replay provider backed by your own history. */
 export function createSSEChannel<E extends EventMap>(
@@ -134,26 +146,25 @@ export function createSSEChannel<E extends EventMap>(
   const subscribers = new Set<{
     send: (event: SSEEvent) => boolean;
     close: () => void;
-    allowed: () => boolean | Promise<boolean>;
+    allowed: SSEAccess<E>;
   }>();
   return {
     get size() {
       return subscribers.size;
     },
-    async publish<K extends keyof E & string>(event: K, payload: Input<E[K]>, id?: string) {
+    async publish<K extends keyof E & string>(event: K, payload: Input<E[K]>, id: string) {
       if (closed) throw new SocketError('SERVER_UNAVAILABLE');
       await validate(lookup(schemas, event), payload);
-      if (id !== undefined) field(id);
-      const message = { event, data: JSON.stringify(payload), id };
+      const message = { event, data: JSON.stringify(payload), id: eventId(id) };
       if (bytes(message.data) > (options.maxMessageBytes ?? 65536))
         throw new SocketError('INVALID_PAYLOAD');
       const attempted = subscribers.size;
       let written = 0;
       for (const subscriber of [...subscribers]) {
         try {
-          if (await subscriber.allowed()) {
+          if (await subscriber.allowed(event, payload)) {
             if (subscriber.send(message)) written++;
-          } else subscriber.close();
+          } else if (!(await subscriber.allowed(undefined, undefined))) subscriber.close();
         } catch {
           subscriber.close();
         }
@@ -162,13 +173,13 @@ export function createSSEChannel<E extends EventMap>(
     },
     async response(
       request: Request,
-      access: { allowed: () => boolean | Promise<boolean>; expiresAt?: number; key?: string },
+      access: { allowed: SSEAccess<E>; expiresAt?: number; key?: string },
     ) {
       if (closed) return new Response(null, { status: 503 });
       if (request.method !== 'GET')
         return new Response(null, { status: 405, headers: { allow: 'GET' } });
       if (
-        !(await access.allowed()) ||
+        !(await access.allowed(undefined, undefined)) ||
         (access.expiresAt !== undefined && access.expiresAt <= Date.now())
       )
         return new Response(null, { status: 401 });
@@ -247,14 +258,16 @@ export function createSSEChannel<E extends EventMap>(
               data: JSON.stringify({ code: 'REPLAY_UNAVAILABLE' }),
             });
           for (const event of replay.events) {
-            if (!(await access.allowed())) {
+            if (bytes(event.data) > (options.maxMessageBytes ?? 65536))
+              throw new SocketError('INVALID_PAYLOAD');
+            const payload = JSON.parse(event.data);
+            await validate(lookup(schemas, event.event), payload);
+            ids.add(eventId(event.id));
+            if (!(await access.allowed(event.event, payload))) {
+              if (await access.allowed(undefined, undefined)) continue;
               stream.close();
               return;
             }
-            if (!event.event || bytes(event.data) > (options.maxMessageBytes ?? 65536))
-              throw new SocketError('INVALID_PAYLOAD');
-            await validate(lookup(schemas, event.event), JSON.parse(event.data));
-            if (event.id) ids.add(event.id);
             if (!stream.send(event)) break;
           }
           replaying = false;

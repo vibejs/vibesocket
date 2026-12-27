@@ -128,11 +128,55 @@ it('isolates concurrent SSE subscribers and rechecks access before publication',
   await ar.read();
   await br.read();
   allowed = false;
-  expect((await channel.publish('metric', 7)).written).toBe(1);
+  expect((await channel.publish('metric', 7, '7')).written).toBe(1);
   expect((await ar.read()).done).toBe(true);
   expect(await readUntil(br, 'data: 7')).toContain('data: 7');
   await br.cancel();
   expect(channel.size).toBe(0);
+});
+it('asks for access with each live and replayed event', async () => {
+  const order = v.object({ owner: v.string() });
+  const channel = createSSEChannel(
+    { order, notice: v.string() },
+    {
+      keepalive: false,
+      replay: {
+        readAfter: async () => ({
+          gap: false,
+          events: [
+            { id: '2', event: 'order', data: '{"owner":"alice"}' },
+            { id: '3', event: 'order', data: '{"owner":"bob"}' },
+            { id: '4', event: 'notice', data: '"replayed"' },
+          ],
+        }),
+      },
+    },
+  );
+  const open = async (user: string, headers = {}) =>
+    (
+      await channel.response(new Request('http://test', { headers }), {
+        allowed: (event, payload) => event !== 'order' || payload.owner === user,
+      })
+    ).body!.getReader();
+  const alice = await open('alice'),
+    bob = await open('bob', { 'last-event-id': '1' });
+  expect(await readUntil(bob, 'replayed')).not.toContain('alice');
+  expect(await channel.publish('order', { owner: 'alice' }, '5')).toEqual({
+    attempted: 2,
+    written: 1,
+  });
+  expect((await channel.publish('notice', 'everyone', '6')).written).toBe(2);
+  expect(await readUntil(alice, 'everyone')).toContain('{"owner":"alice"}');
+  expect(await readUntil(bob, 'everyone')).not.toContain('alice');
+  await alice.cancel();
+  await bob.cancel();
+});
+it('refuses an event that a reconnecting client could not find again', async () => {
+  const channel = createSSEChannel({ metric: v.number() });
+  for (const id of [undefined as unknown as string, '', 'x'.repeat(257)])
+    await expect(channel.publish('metric', 1, id)).rejects.toMatchObject({
+      code: 'INVALID_PAYLOAD',
+    });
 });
 
 it('bounds subscribers and releases trusted identity capacity on abort', async () => {
