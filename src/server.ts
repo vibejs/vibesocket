@@ -540,8 +540,13 @@ export function createSocketServer<C extends SocketContract, P extends Principal
           )
             result.written++;
           else result.rejected++;
-        } catch {
-          evict(id, room);
+        } catch (error) {
+          // Any other failure, such as a lost database, does not mean that access was refused.
+          if (
+            error instanceof SocketError &&
+            (error.code === 'FORBIDDEN' || error.code === 'AUTH_REQUIRED')
+          )
+            evict(id, room, error.code);
           result.rejected++;
         }
       }

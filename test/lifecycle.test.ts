@@ -199,6 +199,34 @@ it('enforces slow-consumer drop and disconnect policies, with bounded queues', a
   expect(closed).toHaveBeenCalledWith(4008, 'SLOW_CONSUMER');
   expect(core.connections).toHaveLength(0);
 });
+it('keeps room members when the authorization query fails and removes them when it refuses', async () => {
+  let answer = async () => true;
+  const core = createSocketServer({ contract, authorize: () => answer() }),
+    sent = vi.fn();
+  const c = core.accept({ bufferedAmount: 0, send: sent, close() {} }, { id: 'alice' });
+  core.receive(c.id, '{"v":1,"type":"hello","contract":1}');
+  core.receive(c.id, '{"v":1,"type":"join","id":"room","room":"org:a"}');
+  await core.drain(c.id);
+  sent.mockClear();
+  answer = async () => {
+    throw new Error('database unavailable');
+  };
+  expect(await core.publish('org:a', 'changed', { value: 1 })).toEqual({
+    attempted: 1,
+    written: 0,
+    rejected: 1,
+  });
+  expect(sent).not.toHaveBeenCalled();
+  answer = async () => true;
+  expect((await core.publish('org:a', 'changed', { value: 2 })).written).toBe(1);
+  answer = async () => false;
+  expect((await core.publish('org:a', 'changed', { value: 3 })).rejected).toBe(1);
+  expect(core.roomCount).toBe(0);
+  expect(sent.mock.calls.map(([data]) => JSON.parse(data))).toMatchObject([
+    { type: 'event', payload: { value: 2 } },
+    { type: 'revoked', room: 'org:a', code: 'FORBIDDEN' },
+  ]);
+});
 it('connects application-scoped brokers and retains recipient authorization', async () => {
   const a = await fixture(),
     b = await fixture();
