@@ -19,7 +19,7 @@ try {
       type: 'module',
       dependencies: {
         '@usevibejs/socket': `file:${tarball}`,
-        '@usevibejs/ui': '0.1.0',
+        '@usevibejs/ui': '0.2.0',
         '@types/node': '24.19.2',
         valibot: '1.5.0',
       },

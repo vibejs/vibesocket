@@ -76,13 +76,13 @@
     "@types/node": "24.19.2",
     "@types/ws": "8.18.2",
     "@usevibejs/auth": "0.1.1",
-    "@usevibejs/compiler": "0.1.0",
+    "@usevibejs/compiler": "0.2.0",
     "@usevibejs/dnd": "file:vendor/vibednd.tgz",
     "@usevibejs/i18n": "file:vendor/vibei18n.tgz",
-    "@usevibejs/language-tools": "0.1.0",
+    "@usevibejs/language-tools": "0.2.0",
     "@usevibejs/query": "0.1.1",
-    "@usevibejs/server": "0.1.0",
-    "@usevibejs/ui": "0.1.0",
+    "@usevibejs/server": "0.2.0",
+    "@usevibejs/ui": "0.2.0",
     "@usevibejs/virtual": "file:vendor/vibevirtual.tgz",
     "better-auth": "1.7.13",
     "clsx": "2.1.1",
@@ -95,12 +95,12 @@
     "typescript": "7.0.2",
     "typescript-next": "npm:typescript@7.1.0-dev.20261015.1",
     "valibot": "1.5.0",
-    "vite": "8.3.4",
+    "vite": "8.3.8",
     "vitest": "5.0.5"
   },
   "peerDependencies": {
-    "@usevibejs/query": "^0.1.0",
-    "@usevibejs/ui": "^0.1.0"
+    "@usevibejs/query": "^0.2.0",
+    "@usevibejs/ui": "^0.2.0"
   },
   "peerDependenciesMeta": {
     "@usevibejs/query": {

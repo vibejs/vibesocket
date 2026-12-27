@@ -10,7 +10,7 @@ pnpm add @usevibejs/socket @usevibejs/ui
 pnpm add valibot
 ```
 
-Node 24.15+ (24.x), or Node 26+, is supported. `ws` 8.22.0 is optional and used only by the Node export. Installing with optional dependencies disabled requires separately installing ws before importing `/node`. Cloudflare and browser entry points do not import it. Vibe.js 0.1.0 is the verified peer; use a matching compiler/runtime.
+Node 24.15+ (24.x), or Node 26+, is supported. `ws` 8.22.0 is optional and used only by the Node export. Installing with optional dependencies disabled requires separately installing ws before importing `/node`. Cloudflare and browser entry points do not import it. VibeSocket needs Vibe.js 0.2.
 
 ## Quick start
 

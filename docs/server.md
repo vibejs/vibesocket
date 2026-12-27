@@ -2,7 +2,7 @@
 
 ## Own the upgrade listener
 
-Vibe.js 0.1.0 does not expose its internally owned Node listener or a WebSocket upgrade hook. Its Fetch middleware cannot replace Node's native upgrade event. This bootstrap uses public APIs and keeps ordinary HTTP routes working:
+Vibe.js 0.2 does not expose its internally owned Node listener or a WebSocket upgrade hook. Its Fetch middleware cannot replace Node's native upgrade event. This bootstrap uses public APIs and keeps ordinary HTTP routes working:
 
 ```ts
 import { createServer, type RequestListener } from 'node:http';

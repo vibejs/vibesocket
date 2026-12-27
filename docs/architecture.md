@@ -1,6 +1,6 @@
 # Architecture and research
 
-The inspected Vibe.js 0.1.0 public surface provides app plugins, app-scoped provide/inject, detached effect scopes, scope disposal, app unmount callbacks, refs, shallow refs and computed values. The adapter uses those APIs without a second reactive runtime. Event listeners update only their own consumers. Native sockets remain outside deep proxies.
+The public surface of Vibe.js 0.2 provides app plugins, app-scoped provide/inject, detached effect scopes, scope disposal, app unmount callbacks, refs, shallow refs and computed values. The adapter uses those APIs without a second reactive runtime. Event listeners update only their own consumers. Native sockets remain outside deep proxies.
 
 The server exposes `VibeFactory.create`, `app.fetch`, Fetch middleware, `app.get` and shutdown hooks. `app.listen` internally owns an srvx listener and returns only a URL. There is **no public Node upgrade hook or server handle**. Use an externally owned `node:http` server with `srvx/node`'s `toNodeHandler(app.fetch)` and attach the Node adapter to that server. No framework modification or monkey patch is required. The CLI's normal HTTP middleware mounting does not install the socket upgrade listener; the example bootstrap owns it explicitly.
 
