@@ -27,7 +27,13 @@ class FakeSocket extends EventTarget {
   send(value: string) {
     this.sent.push(value);
   }
+  /** A browser accepts only these codes from a page. */
   close(code = 1000) {
+    if (code !== 1000 && (code < 3000 || code > 4999))
+      throw new DOMException(`Close code ${code} is not allowed`, 'InvalidAccessError');
+    this.lose(code);
+  }
+  lose(code: number) {
     this.readyState = 3;
     this.dispatchEvent(Object.assign(new Event('close'), { code }));
   }
@@ -87,16 +93,51 @@ it('bounds retries deterministically and clears heartbeat deadlines on shutdown'
   sockets[0].message({ type: 'pong' });
   await settle();
   expect(c.state.latency).toBe(0);
-  sockets[0].close(1006);
+  sockets[0].lose(1006);
   await vi.advanceTimersByTimeAsync(50);
   expect(sockets).toHaveLength(2);
-  sockets[1].close(1006);
+  sockets[1].lose(1006);
   await vi.advanceTimersByTimeAsync(50);
-  sockets[2].close(1006);
+  sockets[2].lose(1006);
   expect(c.state.status).toBe('failed');
   expect(c.state.attempts).toBe(2);
   c.dispose();
   expect(vi.getTimerCount()).toBe(0);
+});
+it('fails when the server breaks the protocol or sends faster than the client reads', async () => {
+  const sockets: FakeSocket[] = [];
+  const c = createSocketClient({
+    contract,
+    url: 'ws://test',
+    webSocket: () => {
+      sockets.push(new FakeSocket());
+      return sockets.at(-1) as unknown as WebSocket;
+    },
+    heartbeat: false,
+    lifecycle: false,
+    maxInbox: 2,
+  });
+  cleanup.push(() => c.dispose());
+  const connect = async () => {
+    c.reconnect();
+    const ws = sockets.at(-1)!;
+    ws.message({ type: 'hello', contract: 1 });
+    await settle();
+    expect(c.state.status).toBe('connected');
+    return ws;
+  };
+  let ws = await connect();
+  ws.message({ type: 'unknown' });
+  await settle();
+  expect(c.state).toMatchObject({ status: 'failed', error: { code: 'INVALID_PAYLOAD' } });
+  ws = await connect();
+  for (let i = 0; i < 5; i++) ws.message({ type: 'pong' });
+  await settle();
+  expect(c.state).toMatchObject({ status: 'failed', error: { code: 'SLOW_CONSUMER' } });
+  ws = await connect();
+  ws.message({ type: 'pong' });
+  await settle();
+  expect(c.state.status).toBe('connected');
 });
 it('scope disposal releases events and reactive room ownership before stale events can apply', async () => {
   const f = await fixture();

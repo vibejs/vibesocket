@@ -270,7 +270,7 @@ export function createSocketClient<C extends SocketContract>(options: ClientOpti
                 ? 'PROTOCOL_MISMATCH'
                 : code === 4008
                   ? 'SLOW_CONSUMER'
-                  : code === 1009 || code === 1008
+                  : code === 1009 || code === 1008 || code === 4400
                     ? 'INVALID_PAYLOAD'
                     : 'CONNECTION_LOST',
         ),
@@ -324,7 +324,13 @@ export function createSocketClient<C extends SocketContract>(options: ClientOpti
           subscriptions.get(frame.room)?.id !== frame.subscription)
       )
         return;
-      const value = await validate(lookup(options.contract.server, frame.event), frame.payload);
+      let value: unknown;
+      try {
+        value = await validate(lookup(options.contract.server, frame.event), frame.payload);
+      } catch (error) {
+        if (epoch === generation) update({ error: publicError(error) });
+        return;
+      }
       if (
         epoch !== generation ||
         (frame.room &&
@@ -389,10 +395,12 @@ export function createSocketClient<C extends SocketContract>(options: ClientOpti
       let tail = Promise.resolve();
       ws.addEventListener('message', (e) => {
         if (epoch !== generation) return;
-        if (++inbox > (options.maxInbox ?? 256)) {
-          ws.close(1008, 'Incoming backlog exceeded');
+        // A browser throws when a page closes with a code other than 1000 and 3000 to 4999.
+        if (inbox >= (options.maxInbox ?? 256)) {
+          ws.close(4008, 'Incoming backlog exceeded');
           return;
         }
+        inbox++;
         tail = tail
           .then(async () => {
             if (epoch !== generation) return;
@@ -404,7 +412,7 @@ export function createSocketClient<C extends SocketContract>(options: ClientOpti
           })
           .catch((error) => {
             if (epoch === generation) update({ error: publicError(error) });
-            ws.close(1008, 'INVALID_PAYLOAD');
+            ws.close(4400, 'INVALID_PAYLOAD');
           })
           .finally(() => {
             inbox--;
