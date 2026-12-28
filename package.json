@@ -1,7 +1,7 @@
 {
   "name": "@usevibejs/socket",
   "version": "0.1.0",
-  "description": "Realtime, Native to Vibe.js. Experimental.",
+  "description": "Typed WebSockets and server-sent events for vibe.js. Experimental.",
   "license": "MIT",
   "repository": {
     "type": "git",

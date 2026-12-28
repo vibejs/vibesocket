@@ -1,6 +1,6 @@
 # VibeSocket
 
-**Realtime, Native to Vibe.js**
+**Typed WebSockets and server-sent events for vibe.js.**
 
 > **Experimental.** For now this library only gets security fixes, fixes for data loss, and support for new vibe.js versions.
 
