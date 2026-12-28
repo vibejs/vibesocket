@@ -1,7 +1,8 @@
 import { afterEach, expect, it } from 'vitest';
 import WebSocket from 'ws';
+import * as v from 'valibot';
 import { once } from 'node:events';
-import { fixture, waitRoom, waitState } from './fixture.ts';
+import { contract, fixture, waitRoom, waitState } from './fixture.ts';
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of cleanup.splice(0)) await close();
@@ -95,6 +96,30 @@ it('rejects runtime payload errors and declared errors without leaking internals
     code: 'INTERNAL_ERROR',
     message: 'The operation failed.',
   });
+});
+it('reports an invalid event and keeps receiving', async () => {
+  const f = await setup();
+  const c = f.client('a', {
+    contract: {
+      ...contract,
+      server: { changed: v.object({ value: v.pipe(v.number(), v.maxValue(5)) }) },
+    } as unknown as typeof contract,
+    // Unlike the ws package, the WebSocket of Node.js accepts only the close codes of a browser.
+    webSocket: (url) =>
+      new globalThis.WebSocket(url, {
+        protocols: ['vibesocket.v1'],
+        headers: { origin: 'http://app.test', cookie: 'session=a' },
+      } as never),
+  });
+  const ready = waitRoom(c, c.subscribe('org:a').id);
+  c.connect();
+  await ready;
+  const values: number[] = [];
+  c.on('changed', ({ value }) => values.push(value));
+  for (const value of [1, 9, 2]) await f.core.publish('org:a', 'changed', { value });
+  expect(await c.request('double', 21, { timeout: 1000 })).toBe(42);
+  expect(values).toEqual([1, 2]);
+  expect(c.state).toMatchObject({ status: 'connected', error: { code: 'INVALID_PAYLOAD' } });
 });
 it('times out, cancels, rejects pending on loss and ignores late responses', async () => {
   const f = await setup(),

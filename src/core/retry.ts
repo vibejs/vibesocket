@@ -18,4 +18,4 @@ export function retryDelay(
   );
 }
 export const terminalClose = (code: number) =>
-  [1000, 1002, 1003, 1008, 1009, 4008, 4401, 4403, 4406, 4429].includes(code);
+  [1000, 1002, 1003, 1008, 1009, 4008, 4400, 4401, 4403, 4406, 4429].includes(code);

@@ -87,6 +87,6 @@ Required server, core, allowedOrigins, authenticate. Optional path `/socket`, ba
 | QUEUE_EXPIRED      | Queued event TTL elapsed before flushing                         |
 | SERVER_UNAVAILABLE | Adapter/core/broker is shutting down or closed                   |
 | INTERNAL_ERROR     | Safe generic handler failure; details remain server-side         |
-| SLOW_CONSUMER      | Outgoing buffered bytes reached the configured limit             |
+| SLOW_CONSUMER      | Outgoing bytes or the client's backlog reached the limit         |
 
 Applications can declare additional RPC codes. `SocketError` carries code and message; remote errors never contain stack traces. Browser upgrade HTTP failures often surface only as generic network failure, so use the HTTP session source to distinguish expired authentication from transport outages.

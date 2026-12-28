@@ -30,13 +30,13 @@ const answer = await socket.request('echo', 'hello', {
 off();
 ```
 
-Each direction is inferred from its contract map. Producer validation rejects bad local payloads; the receiver validates again. Standard Schema transformations run at the receiver; the original validated input is serialized. Prefer JSON-native wire schemas without transforms when returning payloads across different processes.
+Each direction is inferred from its contract map. Producer validation rejects bad local payloads; the receiver validates again. The client drops an incoming event that does not match its contract, sets `state.error` and stays connected. Standard Schema transformations run at the receiver; the original validated input is serialized. Prefer JSON-native wire schemas without transforms when returning payloads across different processes.
 
 Requests have random correlation IDs, a default 5s timeout, bounded pending maps and optional AbortSignal cancellation. The server receives a cooperative cancellation signal. A timeout or connection loss leaves the business outcome uncertain. Late and duplicate responses have no pending correlation and are ignored. Cancellation cannot undo a committed database operation. Idempotency keys are passed to handlers; applications must implement durable, principal-scoped deduplication.
 
 ## Reconnection
 
-The default policy allows 10 attempts, a 250ms floor and 30s cap. Exponential capped delays use jitter between the floor and the cap for the current attempt. Backoff resets after a connection has remained stable for 30s. `reconnect: false` disables retries; `shouldRetry(code)` can further restrict retryable codes. Authentication, permission, malformed/protocol errors, oversized frames and rate-limit closes are terminal. Browser handshake failures expose only a generic close, so after the finite retry budget the application should revalidate its HTTP session and explicitly reconnect after renewal.
+The default policy allows 10 attempts, a 250ms floor and 30s cap. Exponential capped delays use jitter between the floor and the cap for the current attempt. Backoff resets after a connection has remained stable for 30s. `reconnect: false` disables retries; `shouldRetry(code)` can further restrict retryable codes. Authentication, permission, malformed/protocol errors, oversized frames, a full incoming backlog and rate-limit closes are terminal. Browser handshake failures expose only a generic close, so after the finite retry budget the application should revalidate its HTTP session and explicitly reconnect after renewal.
 
 ```ts
 createSocketClient({
