@@ -65,7 +65,7 @@ Required server, core, allowedOrigins, authenticate. Optional path `/socket`, ba
 
 `createSSEStream`: signal, maxBufferedBytes (256KiB), keepalive (15000ms or false), onClose. Return response/send/comment/close, closed and bufferedBytes. `formatSSE` supports event, id, retry and string data.
 
-`createSSEChannel(schemas, { replay?, maxReplayEvents?, maxMessageBytes?, keepalive?, maxSubscribers?, maxSubscribersPerKey? })`: publish, response, close, size. Defaults: 1000 replay events/live capture count, 64KiB payloads, 1000 subscribers. Supply access.key from trusted server identity to enforce the default 8 subscribers/key. Access includes allowed callback and optional expiresAt. Channel close is terminal.
+`createSSEChannel(schemas, { replay?, maxReplayEvents?, maxMessageBytes?, keepalive?, maxSubscribers?, maxSubscribersPerKey? })`: publish, response, close, size. Defaults: 1000 replay events/live capture count, 64KiB payloads, 1000 subscribers. Supply access.key from trusted server identity to enforce the default 8 subscribers/key. Access includes the `allowed(event, payload)` callback, which filters the events of one subscriber, and optional expiresAt. `publish(event, payload, id)` needs an ID. Channel close is terminal.
 
 `createEventStream`: url, events, withCredentials, optional EventSource factory, maxMessageBytes 65536 and maxInbox 256. Methods connect, close, dispose, on, observe. close allows reconnect; dispose is final. It never accepts arbitrary header options.
 
