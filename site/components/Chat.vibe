@@ -16,6 +16,8 @@ const messages = ref<InferOutput<typeof messageSchema>[]>([]);
 const users = ref<{ userId: string; connections: number; lastActivity: number }[]>([]),
   typing = ref<string[]>([]);
 const unread = ref<Record<string, number>>({});
+const unreadIn = (name: string) =>
+  identity.value ? (unread.value[`chat:${identity.value.org}:${name}`] ?? 0) : 0;
 const { active } = useSocketRoom(socket, room),
   { connected } = useSocketStatus(socket);
 let revision = 0,
@@ -116,9 +118,7 @@ const timestamp = (at: string) => i18n.d(new Date(at), { hour: '2-digit', minute
         @click="selected = name"
       >
         # {{ i18n.dynamic(name) }}
-        <span v-if="unread[`chat:${currentIdentity?.org}:${name}`]">{{
-          unread[`chat:${currentIdentity?.org}:${name}`]
-        }}</span>
+        <span v-if="unreadIn(name)">{{ unreadIn(name) }}</span>
       </button>
       <div class="room-note">
         <span class="live-dot"></span> {{ users.length }} {{ i18n.dynamic('online') }}
